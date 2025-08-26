@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Endless Bubble Clicker</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #87ceeb; /* Sky blue */
+    cursor: pointer;
+  }
+  canvas {
+    display: block;
+    background: #222;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const balls = [];
+const gravity = 0.3;
+const friction = 0.98;
+
+// Ball class
+class Ball {
+  constructor(x, y, radius, color) {
+    this.x = x;
+    this.y = y;
+    this.radius = radius;
+    this.color = color;
+    this.vx = (Math.random() - 0.5) * 8;
+    this.vy = Math.random() * -8;
+    this.mass = radius * 0.1; // mass based on size
+  }
+
+  update() {
+    this.vy += gravity;
+    this.x += this.vx;
+    this.y += this.vy;
+
+    // Bounce off walls
+    if (this.x + this.radius > canvas.width) {
+      this.x = canvas.width - this.radius;
+      this.vx *= -1 * friction;
+    }
+    if (this.x - this.radius < 0) {
+      this.x = this.radius;
+      this.vx *= -1 * friction;
+    }
+
+    // Bounce off floor and ceiling
+    if (this.y + this.radius > canvas.height) {
+      this.y = canvas.height - this.radius;
+      this.vy *= -1 * friction;
+    }
+    if (this.y - this.radius < 0) {
+      this.y = this.radius;
+      this.vy *= -1 * friction;
+    }
+  }
+
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = this.color;
+    ctx.fill();
+    ctx.closePath();
+  }
+}
+
+// Collision detection between balls
+function resolveCollision(b1, b2) {
+  const dx = b2.x - b1.x;
+  const dy = b2.y - b1.y;
+  const distance = Math.hypot(dx, dy);
+
+  if (distance < b1.radius + b2.radius) {
+    // Normalize
+    const nx = dx / distance;
+    const ny = dy / distance;
+
+    // Relative velocity
+    const vxRel = b1.vx - b2.vx;
+    const vyRel = b1.vy - b2.vy;
+    const speed = vxRel * nx + vyRel * ny;
+
+    if (speed < 0) return;
+
+    // Elastic collision
+    const impulse = (2 * speed) / (b1.mass + b2.mass);
+    b1.vx -= impulse * b2.mass * nx;
+    b1.vy -= impulse * b2.mass * ny;
+    b2.vx += impulse * b1.mass * nx;
+    b2.vy += impulse * b1.mass * ny;
+
+    // Push balls apart slightly
+    const overlap = b1.radius + b2.radius - distance;
+    b1.x -= overlap / 2 * nx;
+    b1.y -= overlap / 2 * ny;
+    b2.x += overlap / 2 * nx;
+    b2.y += overlap / 2 * ny;
+  }
+}
+
+// Random color
+function randomColor() {
+  const r = Math.floor(Math.random()*255);
+  const g = Math.floor(Math.random()*255);
+  const b = Math.floor(Math.random()*255);
+  return `rgb(${r},${g},${b})`;
+}
+
+// Click to spawn ball
+canvas.addEventListener('click', (e) => {
+  const radius = 20 + Math.random() * 25;
+  balls.push(new Ball(e.clientX, e.clientY, radius, randomColor()));
+});
+
+// Animate
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Ball collisions
+  for (let i = 0; i < balls.length; i++) {
+    for (let j = i + 1; j < balls.length; j++) {
+      resolveCollision(balls[i], balls[j]);
+    }
+  }
+
+  // Update & draw balls
+  for (let ball of balls) {
+    ball.update();
+    ball.draw();
+  }
+
+  requestAnimationFrame(animate);
+}
+
+animate();
+
+// Resize canvas
+window.addEventListener('resize', () => {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+</script>
+</body>
+</html>
